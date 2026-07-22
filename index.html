@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atlántico Sur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root{ --mono:"IBM Plex Mono", ui-monospace, "Courier New", monospace; --ink:#eaf3f8; --soft:rgba(234,243,248,.6); --line:rgba(234,243,248,.18); --cel:#5fd0ff; }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{ background:#000; color:var(--ink); font-family:var(--mono); overflow-x:hidden; }
+  video,img{ display:block; }
+
+  /* Fondo Portada.png (se difumina a negro al descender) */
+  #bgImg{ position:fixed; inset:0; z-index:2; background:linear-gradient(rgba(0,0,0,.30), rgba(0,0,0,.55)), #000 url('Portada.png') center/cover no-repeat; pointer-events:none; }
+
+  /* Partículas de polvo (brillan y se apagan; se desvanecen hacia 1150 m) */
+  #dustLayer{ position:fixed; inset:0; z-index:3; pointer-events:none; mix-blend-mode:screen; }
+  #dustLayer div{ position:absolute; inset:0; background:url('materiales/dust.png') center/cover no-repeat; will-change:opacity; }
+  #dustLayer .d1{ animation:twinkle 6.5s ease-in-out infinite; }
+  #dustLayer .d2{ transform:scale(1.35) translateX(6%); animation:twinkle 9s ease-in-out infinite; animation-delay:-3s; }
+  #dustLayer .d3{ transform:scale(.78) translateY(-4%); animation:twinkle 8s ease-in-out infinite; animation-delay:-5s; }
+  @keyframes twinkle{ 0%,100%{ opacity:.32 } 50%{ opacity:.9 } }
+
+  /* HUD superior */
+  #top{ position:fixed; top:0; left:0; right:0; z-index:60; display:flex; justify-content:space-between; align-items:flex-start; padding:22px 30px; pointer-events:none; }
+  #logo{ font-size:11px; letter-spacing:.32em; line-height:1.5; pointer-events:auto; cursor:pointer; }
+  #logo:hover{ color:var(--cel); }
+  #sound{ pointer-events:auto; cursor:pointer; background:transparent; border:1px solid var(--line); color:var(--ink); font-family:var(--mono); font-size:10px; letter-spacing:.2em; padding:8px 12px; border-radius:2px; }
+  #sound:hover{ background:rgba(234,243,248,.08); }
+
+  /* Termómetro de profundidad · izquierda */
+  #thermo{ position:fixed; left:0; top:0; height:100%; width:150px; z-index:40; display:flex; align-items:center; padding-left:30px; opacity:0; transition:opacity .5s ease; pointer-events:none; }
+  #thermo.on{ opacity:1; }
+  #thermo .scale{ position:relative; height:64%; border-left:1px solid var(--line); }
+  #thermo .tk{ position:absolute; left:0; transform:translateY(-50%); font-size:10px; letter-spacing:1px; color:var(--soft); padding-left:11px; white-space:nowrap; }
+  #thermo .tk::before{ content:""; position:absolute; left:0; top:50%; width:7px; height:1px; background:var(--line); transform:translateY(-50%); }
+  #thermo .ind{ position:absolute; left:-1px; width:16px; height:2px; background:var(--cel); box-shadow:0 0 8px var(--cel); }
+  #thermo .now{ position:fixed; left:30px; bottom:34px; font-size:26px; font-weight:300; letter-spacing:2px; }
+  #thermo .now small{ display:block; font-size:9px; letter-spacing:2px; color:var(--soft); margin-top:2px; }
+
+  /* Zona oceánica · izquierda (solo título) */
+  #zone{ position:fixed; left:30px; bottom:96px; z-index:40; text-align:left; opacity:0; transition:opacity .5s ease; max-width:300px; }
+  #zone.on{ opacity:1; }
+  #zone .zn{ font-size:12px; letter-spacing:.24em; }
+
+  /* Medidor de luz (PAR) · derecha */
+  #light{ position:fixed; right:0; top:0; height:100%; width:180px; z-index:40; display:flex; align-items:center; justify-content:flex-end; padding-right:30px; opacity:0; transition:opacity .5s ease; pointer-events:none; }
+  #light.on{ opacity:1; }
+  #light .scale{ position:relative; height:64%; border-right:1px solid var(--line); }
+  #light .bar{ position:absolute; left:100%; margin-left:7px; top:0; bottom:0; width:7px; border-radius:3px;
+    background:linear-gradient(to bottom, #eaf7ff 0%, #7fc6e8 4%, #2c739c 9%, #123f60 18%, #061421 30%, #000 44%); }
+  #light .tk{ position:absolute; right:0; transform:translateY(-50%); font-size:10px; letter-spacing:1px; color:var(--soft); padding-right:11px; white-space:nowrap; }
+  #light .tk::before{ content:""; position:absolute; right:0; top:50%; width:7px; height:1px; background:var(--line); transform:translateY(-50%); }
+  #light .ind{ position:absolute; right:-1px; width:16px; height:2px; background:#ffe08a; box-shadow:0 0 8px #ffe08a; }
+  #light .lnow{ position:fixed; right:30px; bottom:34px; text-align:right; font-size:26px; font-weight:300; letter-spacing:2px; }
+  #light .lnow small{ display:block; font-size:9px; letter-spacing:2px; color:var(--soft); margin-top:2px; }
+
+  /* Portada (pantalla 1) · subtítulo centrado */
+  #portada{ position:fixed; inset:0; z-index:50; background:transparent; text-align:center; }
+  #portada h1{ position:absolute; left:0; right:0; bottom:calc(50% + 58px); font-weight:700; letter-spacing:.22em; word-spacing:-.14em; font-size:clamp(34px,7vw,74px); text-shadow:0 2px 34px rgba(0,0,0,.6); }
+  #portada .desc{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; max-width:560px; font-weight:400; font-size:14px; letter-spacing:.05em; line-height:1.9; color:rgba(234,243,248,.85); }
+  #portada .cue{ position:absolute; left:50%; top:calc(50% + 96px); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:13px; font-size:10px; letter-spacing:.3em; color:rgba(234,243,248,.62); }
+  #portada .mouse{ width:20px; height:32px; border:1px solid rgba(234,243,248,.55); border-radius:11px; position:relative; }
+  #portada .mouse::after{ content:""; position:absolute; left:50%; top:7px; width:2px; height:6px; background:rgba(234,243,248,.85); transform:translateX(-50%); border-radius:2px; animation:mw 1.8s ease-in-out infinite; }
+  @keyframes mw{ 0%{opacity:0;transform:translate(-50%,0)} 40%{opacity:1} 100%{opacity:0;transform:translate(-50%,9px)} }
+
+  /* Video 'superficie' (pantalla 2) */
+  #surfWrap{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:46; width:80vw; overflow:hidden; pointer-events:none; box-shadow:0 24px 90px rgba(0,0,0,.55); }
+  #surfWrap video{ width:100%; height:100%; object-fit:cover; }
+
+  /* MAR DEL PLATA (pantalla 2) */
+  #mapa{ position:fixed; inset:0; z-index:48; background:transparent; display:none; overflow:hidden; }
+  #mapa .wrap{ position:relative; z-index:2; width:100%; height:100%; max-width:1240px; margin:0 auto; padding:0 6vw; display:flex; align-items:center; justify-content:space-between; gap:5vw; }
+  #mapa .info h2{ font-weight:700; font-size:clamp(42px,7.5vw,88px); line-height:.96; letter-spacing:.04em; }
+  #mapa .info .sub{ margin-top:16px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+  #mapa .info .sub span{ background:rgba(234,243,248,.92); color:#0a1622; font-size:14px; padding:2px 8px; }
+  #mapa .meta{ display:flex; flex-direction:column; gap:26px; }
+  #mapa .meta .lbl{ font-size:10px; letter-spacing:.28em; color:#7fb4cc; margin-bottom:6px; }
+  #mapa .meta .val{ font-size:15px; letter-spacing:.06em; }
+  #mapa .meta .val a{ color:inherit; text-decoration:none; cursor:pointer; }
+  #mapa .meta .val a:hover{ color:var(--cel); }
+
+  /* ---------- Campo de especies (disperso) ---------- */
+  #introTrack{ height:360vh; }
+  #landing{ position:relative; z-index:20; height:1120vh; }
+  .spwrap{ position:absolute; transform:translate(-50%,-50%); padding:34px; z-index:22; pointer-events:auto; }
+  .sp-video{ height:auto; max-height:66vh; object-fit:contain; mix-blend-mode:screen; filter:contrast(1.18) brightness(1.04); opacity:0; transition:opacity .2s linear; cursor:help; display:block; }
+
+  /* Frases narrativas (overlay) */
+  .phrase{ position:fixed; left:50%; top:46%; transform:translate(-50%,-50%); z-index:34; width:80vw; text-align:center; font-weight:300; letter-spacing:.14em; font-size:clamp(18px,2.6vw,28px); line-height:1.85; opacity:0; transition:opacity .8s ease; pointer-events:none; }
+
+  /* Popup de especie (hover) */
+  #popup{ position:fixed; z-index:55; width:320px; max-width:calc(100vw - 40px); background:rgba(4,12,22,.9); backdrop-filter:blur(12px); border:1px solid var(--line); border-radius:10px; padding:20px 20px 16px; opacity:0; pointer-events:none; transition:opacity .25s ease; }
+  #popup h2{ font-weight:700; font-size:18px; letter-spacing:.02em; }
+  #popup .sci{ font-style:italic; color:#7fc6e8; font-size:12.5px; margin-top:3px; }
+  #popup .dl{ color:#6fb0d6; font-size:11px; letter-spacing:.16em; margin:11px 0 14px; }
+  #popup p{ color:var(--soft); font-size:12.5px; line-height:1.75; margin-bottom:12px; }
+  #popup .src{ font-size:10px; color:rgba(234,243,248,.42); border-top:1px solid var(--line); padding-top:9px; }
+
+  #credits{ position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:40; font-size:9px; letter-spacing:1px; color:rgba(234,243,248,.28); text-align:center; opacity:0; transition:opacity .8s ease; pointer-events:none; }
+</style>
+</head>
+<body>
+  <div id="bgImg"></div>
+  <div id="dustLayer"><div class="d1"></div><div class="d2"></div><div class="d3"></div></div>
+
+  <div id="top">
+    <div id="logo">ATLÁNTICO<br/>SUR</div>
+    <button id="sound">SONIDO: ON</button>
+  </div>
+
+  <div id="thermo">
+    <div class="scale">
+      <div class="tk" style="top:0%">0 m</div>
+      <div class="tk" style="top:12.8%">500 m</div>
+      <div class="tk" style="top:25.6%">1000 m</div>
+      <div class="tk" style="top:51.3%">2000 m</div>
+      <div class="tk" style="top:76.9%">3000 m</div>
+      <div class="tk" style="top:100%">3900 m</div>
+      <div class="ind" id="ind" style="top:0%"></div>
+    </div>
+    <div class="now" id="now">0 m<small>PROFUNDIDAD</small></div>
+  </div>
+  <div id="zone"><div class="zn" id="zn">ZONA SUPERFICIAL</div></div>
+
+  <div id="light">
+    <div class="scale">
+      <div class="bar"></div>
+      <div class="tk" style="top:0%">0 m</div>
+      <div class="tk" style="top:5.1%">200 m</div>
+      <div class="tk" style="top:25.6%">1000 m</div>
+      <div class="tk" style="top:100%">3900 m</div>
+      <div class="ind" id="lind" style="top:0%"></div>
+    </div>
+    <div class="lnow" id="lnow">100%<small>LUZ · EUFÓTICA</small></div>
+  </div>
+
+  <!-- Pantalla 1 -->
+  <div id="portada">
+    <h1>ATLÁNTICO SUR</h1>
+    <p class="desc">Una experiencia interactiva para descubrir la biodiversidad<br/>del Cañón Submarino de Mar del Plata.</p>
+    <div class="cue"><div class="mouse"></div>SCROLL PARA COMENZAR</div>
+  </div>
+
+  <!-- Pantalla 2 -->
+  <div id="surfWrap"><video id="surfVideo" muted loop playsinline preload="auto"><source src="superficie.mp4" type="video/mp4" /></video></div>
+  <div id="mapa">
+    <div class="wrap">
+      <div class="info">
+        <h2>MAR<br/>DEL<br/>PLATA</h2>
+        <div class="sub"><span>Ciudad turística</span><span>de la Costa Atlántica</span><span>en Buenos Aires, Argentina.</span></div>
+      </div>
+      <div class="meta">
+        <div><div class="lbl">COORDENADAS</div><div class="val"><a href="https://www.google.com/maps/place/Mar+del+Plata,+Provincia+de+Buenos+Aires,+Argentina/@-38.0054771,-57.5426106,12z" target="_blank" rel="noopener noreferrer">38° 00′ S · 57° 33′ O</a></div></div>
+        <div><div class="lbl">PROFUNDIDAD MÁXIMA</div><div class="val">3900 m</div></div>
+        <div><div class="lbl">ZONA</div><div class="val">ATLÁNTICO SUR</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup de especie -->
+  <div id="popup"><h2 id="pName"></h2><div class="sci" id="pSci"></div><div class="dl" id="pDl"></div><p id="pDesc"></p><div class="src" id="pSrc"></div></div>
+
+  <!-- Frases -->
+  <div class="phrase" id="phraseMid">La luz se apaga.<br/>La vida continúa.</div>
+  <div class="phrase" id="finalPhrase">El océano profundo sostiene<br/>una vida que rara vez vemos,<br/>pero de la que dependemos.<br/>Proteger lo invisible también es protegernos.</div>
+
+  <!-- Scroll del intro + campo de especies -->
+  <div id="introTrack"></div>
+  <main id="landing"></main>
+
+  <div id="credits">Datos: CONICET · INIDEP · Schmidt Ocean Institute (2025)</div>
+
+<script>
+(function(){
+  "use strict";
+  const MAXD=3900;
+  const $=id=>document.getElementById(id);
+  const clamp01=x=>Math.max(0,Math.min(1,x));
+  const seg=(x,a,b)=>clamp01((x-a)/(b-a));
+
+  /* ===== 23 especies · d=profundidad(m) · x=horizontal(%) · sz=tamaño ===== */
+  const SIZEVW={ XL:30, L:24, M:17, S:12 };
+  // Ajuste fino de tamaño por especie (1 = sin cambio)
+  const KSCALE={ orca:1.39, tiburon:1.10, Bathyraja:1.39, medusa_casco:1.39, medusa_corona:1.39,
+    estrella_culona:1.39, hidrozoo:1.39, pulpo_de_cristal:1.39, merluza:0.98 };
+  const SPECIES=[
+    // ---- ZONA 1 · Superficie (0–200 m) ----
+    { key:"orca", d:40, x:26, sz:"XL", name:"Orca", sci:"Orcinus orca", dl:"0 – 50 m · Superficie",
+      desc:"El mayor de los delfines y superdepredador tope del océano. Caza en grupos coordinados; visita el Mar Argentino, con avistajes célebres en Península Valdés.", src:"Fuente: fauna marina argentina · CONICET (CENPAT)" },
+    { key:"tiburon", d:90, x:64, sz:"XL", name:"Tiburón", sci:"género Carcharhinus", dl:"0 – 100 m · Superficie",
+      desc:"Tiburones ágiles y voraces de aguas costeras y de plataforma. Varias especies del género habitan el Atlántico Sudoccidental.", src:"Fuente: ictiología marina · INIDEP" },
+    { key:"pejerrey", d:125, x:40, sz:"S", name:"Pejerrey", sci:"Odontesthes bonariensis", dl:"10 – 150 m · Superficie",
+      desc:"Pez plateado que se mueve en cardúmenes en aguas costeras y estuarios del Atlántico bonaerense; de gran valor pesquero y deportivo.", src:"Fuente: INIDEP" },
+    { key:"corvina_rubia", d:150, x:68, sz:"M", name:"Corvina rubia", sci:"Micropogonias furnieri", dl:"20 – 150 m · Superficie",
+      desc:"Pez costero muy abundante en el Río de la Plata y la plataforma bonaerense; una de las especies clave de la pesca costera.", src:"Fuente: INIDEP" },
+    { key:"merluza", d:180, x:22, sz:"M", name:"Merluza común", sci:"Merluccius hubbsi", dl:"30 – 200 m · Superficie / plataforma",
+      desc:"El pez de mayor importancia comercial del Mar Argentino; forma grandes concentraciones sobre la plataforma y el talud.", src:"Fuente: INIDEP" },
+    { key:"besugo", d:200, x:48, sz:"M", name:"Besugo", sci:"Pagrus pagrus", dl:"50 – 200 m · Superficie",
+      desc:"Pez de fondo apreciado comercialmente, habita fondos de la plataforma. Sus poblaciones son sensibles a la sobrepesca.", src:"Fuente: INIDEP" },
+    // ---- ZONA 2 · Plataforma / Transición (200–1000 m) ----
+    { key:"pez_granadero", d:270, x:62, sz:"M", name:"Pez granadero", sci:"Coelorinchus fasciatus", dl:"50 – 250 m+ · Talud",
+      desc:"Pez de profundidad de cuerpo afinado y cola larga (familia Macrouridae). Habita el talud continental y produce sonidos con su vejiga natatoria.", src:"Fuente: CONICET (Talud Continental) · ictiología" },
+    { key:"pez_hacha", d:350, x:30, sz:"S", name:"Pez hacha", sci:"familia Sternoptychidae", dl:"80 – 300 m · Zona mesopelágica",
+      desc:"Pequeño pez plateado y comprimido, con órganos bioluminiscentes en el vientre que lo camuflan contra la escasa luz que baja de la superficie.", src:"Fuente: biología marina · CONICET" },
+    { key:"Bathyraja", d:520, x:52, sz:"L", name:"Raya de profundidad", sci:"Bathyraja sp.", dl:"150 – 800 m · Talud",
+      desc:"Raya bentónica de aguas frías y profundas; deposita sus huevos en cápsulas córneas ('bolsos de sirena') sobre el fondo del talud.", src:"Fuente: INIDEP · CONICET" },
+    { key:"calamar_latigo", d:680, x:24, sz:"M", name:"Calamar látigo", sci:"familia Mastigoteuthidae", dl:"200 – 1000 m · Profundidad",
+      desc:"Calamar de profundidad con dos tentáculos larguísimos y finos como látigos, cubiertos de ventosas diminutas para atrapar presas.", src:"Fuente: teutología · CONICET" },
+    { key:"pepino_de_mar", d:800, x:66, sz:"S", name:"Pepino de mar", sci:"clase Holothuroidea", dl:"300 – 1200 m · Fondo",
+      desc:"Equinodermo de cuerpo blando que recicla el sedimento del fondo alimentándose de materia orgánica; es clave en la 'limpieza' del lecho marino.", src:"Fuente: biología marina · CONICET" },
+    { key:"batatita_pepino_mar", d:900, x:38, sz:"S", name:"'Batatita' (pepino de mar violeta)", sci:"Benthodytes sp.", dl:"400 – 1500 m · Profundidad",
+      desc:"Pepino de mar abisal de color violeta y cuerpo ovalado que se ganó el apodo 'batatita' durante la expedición del CONICET en el Cañón de Mar del Plata.", src:"Fuente: CONICET – Schmidt Ocean Institute (2025)" },
+    { key:"pluma_de_mar", d:970, x:20, sz:"S", name:"Pluma de mar", sci:"orden Pennatulacea", dl:"500 – 2000 m · Fondo",
+      desc:"Colonia de pólipos con forma de pluma que se ancla en el sedimento del fondo; muchas emiten luz (bioluminiscencia) al ser tocadas.", src:"Fuente: CONICET (Talud Continental)" },
+    // ---- ZONA 3 · Cañón Submarino (1000–3900 m) ----
+    { key:"estrella_culona", d:1200, x:32, sz:"S", name:"Estrella culona", sci:"Hippasteria sp.", dl:"600 – 2000 m · Cañón",
+      desc:"Estrella de mar de cuerpo globoso que se viralizó por su forma. Según especialistas del MACN/CONICET pertenece al género Hippasteria, típico de aguas frías del Atlántico.", src:"Fuente: CONICET – MACN · Schmidt Ocean Institute (2025)" },
+    { key:"ofiuras", d:1450, x:64, sz:"S", name:"Ofiuras", sci:"clase Ophiuroidea", dl:"700 – 2500 m · Fondo",
+      desc:"Parientes de las estrellas de mar, con brazos largos y flexibles que mueven como serpientes para desplazarse y alimentarse. Muy abundantes en el fondo profundo.", src:"Fuente: biología marina · CONICET" },
+    { key:"cangrejo", d:1650, x:22, sz:"S", name:"Cangrejo de profundidad", sci:"orden Decapoda", dl:"700 – 2500 m · Fondo",
+      desc:"Crustáceos que caminan por el fondo del cañón alimentándose de restos orgánicos; muchos son de aguas frías, parientes de la centolla.", src:"Fuente: CONICET (Talud Continental)" },
+    { key:"medusa_corona", d:1950, x:54, sz:"M", name:"Medusa corona", sci:"Periphylla periphylla", dl:"800 – 3000 m · Profundidad",
+      desc:"Medusa de aguas profundas de color rojo intenso y campana rígida; el rojo la vuelve casi invisible en la oscuridad. Es bioluminiscente.", src:"Fuente: biología marina · CONICET" },
+    { key:"medusa_casco", d:2250, x:30, sz:"M", name:"Medusa casco", sci:"Atolla wyvillei", dl:"900 – 3000 m · Profundidad",
+      desc:"Medusa abisal roja con un tentáculo mucho más largo. Ante un ataque emite destellos bioluminiscentes en círculo, como una 'alarma' que atrae depredadores mayores.", src:"Fuente: biología marina · CONICET" },
+    { key:"hidrozoo", d:2600, x:66, sz:"S", name:"Hidrozoo", sci:"clase Hydrozoa", dl:"900 – 3500 m · Profundidad",
+      desc:"Animales gelatinosos, coloniales o solitarios, parientes de medusas y corales; muchas formas son bioluminiscentes e iluminan la oscuridad abisal.", src:"Fuente: biología marina · CONICET" },
+    { key:"dumbo", d:2900, x:36, sz:"M", name:"Pulpo Dumbo", sci:"género Grimpoteuthis", dl:"1000 – 3500 m · Cañón",
+      desc:"Pulpo de aguas profundas que usa sus aletas auriculares (como 'orejas') para desplazarse suavemente cerca del fondo. Uno de los pulpos que vive a mayor profundidad.", src:"Fuente: CONICET / INIDEP" },
+    { key:"pulpo_de_cristal", d:3200, x:60, sz:"M", name:"Pulpo de cristal", sci:"familia Vitreledonellidae", dl:"1200 – 3500 m · Cañón",
+      desc:"Pulpo casi transparente: solo se ven sus ojos, el nervio óptico y el tubo digestivo. Filmado en vivo por expediciones del Schmidt Ocean Institute.", src:"Fuente: Schmidt Ocean Institute · literatura científica" },
+    { key:"calamar_de_cristal", d:3450, x:26, sz:"M", name:"Calamar de cristal", sci:"familia Cranchiidae", dl:"1500 – 3900 m · Cañón",
+      desc:"Calamar de cuerpo globoso y casi transparente, con órganos de luz. La expedición del CONICET lo observó en el Cañón de Mar del Plata.", src:"Fuente: CONICET – Schmidt Ocean Institute (2025)" },
+    { key:"sifonoforo", d:3700, x:54, sz:"M", name:"Sifonóforo", sci:"orden Siphonophorae", dl:"1500 – 3900 m · Cañón",
+      desc:"Colonia flotante de individuos especializados que funcionan como un solo animal; algunas superan los 40 m de largo. Carnívoro y bioluminiscente.", src:"Fuente: CONICET – Schmidt Ocean Institute (2025)" }
+  ];
+
+  /* ===== Construir el campo de especies (posición absoluta por profundidad) ===== */
+  const landing=$('landing'); const spEls=[];
+  SPECIES.forEach(sp=>{
+    const wrap=document.createElement('div'); wrap.className='spwrap';
+    wrap.style.left=sp.x+'%';
+    wrap.style.top=(50 + (sp.d/MAXD)*1000)+'vh';   // profundidad -> posición vertical
+    wrap.innerHTML='<video class="sp-video" muted loop playsinline preload="auto" style="width:'+(SIZEVW[sp.sz]*(KSCALE[sp.key]||1)).toFixed(2)+'vw">'+
+      '<source src="materiales/'+sp.key+'.mp4" type="video/mp4">'+
+      '<source src="materiales/'+encodeURIComponent(sp.key)+'.mov" type="video/quicktime"></video>';
+    landing.appendChild(wrap);
+    const video=wrap.querySelector('video'); video.load();
+    spEls.push({ sp, wrap, video, d:sp.d, playing:false });
+  });
+
+  /* ===== Popup por hover cerca de la especie ===== */
+  const popup=$('popup'), pName=$('pName'), pSci=$('pSci'), pDl=$('pDl'), pDesc=$('pDesc'), pSrc=$('pSrc');
+  function showPopup(sp, wrap){
+    pName.textContent=sp.name; pSci.textContent=sp.sci; pDl.textContent=sp.dl; pDesc.textContent=sp.desc; pSrc.textContent=sp.src;
+    const r=wrap.getBoundingClientRect(), pw=320, gap=16;
+    let left=r.right+gap; if(left+pw>innerWidth-14) left=r.left-gap-pw; if(left<14) left=14;
+    popup.style.left=left+'px';
+    let top=r.top + r.height/2 - popup.offsetHeight/2;
+    top=Math.max(70, Math.min(top, innerHeight - popup.offsetHeight - 18));
+    popup.style.top=top+'px'; popup.style.opacity='1';
+  }
+  spEls.forEach(s=>{
+    s.wrap.addEventListener('mouseenter', ()=>showPopup(s.sp, s.wrap));
+    s.wrap.addEventListener('mouseleave', ()=>popup.style.opacity='0');
+  });
+
+  /* ===== Refs intro / HUD ===== */
+  const bgImg=$('bgImg'), dustLayer=$('dustLayer'), portada=$('portada'), surfWrap=$('surfWrap'), surfVideo=$('surfVideo'), mapa=$('mapa');
+  const introTrack=$('introTrack'), thermo=$('thermo'), ind=$('ind'), now=$('now');
+  const zone=$('zone'), zn=$('zn'), credits=$('credits');
+  const light=$('light'), lind=$('lind'), lnow=$('lnow');
+  const phraseMid=$('phraseMid'), finalPhrase=$('finalPhrase');
+  let sAspect=16/9;
+  surfVideo.addEventListener('loadedmetadata',()=>{ if(surfVideo.videoWidth) sAspect=surfVideo.videoWidth/surfVideo.videoHeight; });
+
+  function zoneFor(d){ if(d<200) return "ZONA SUPERFICIAL"; if(d<1500) return "ZONA DE TRANSICIÓN"; return "ZONA ABISAL · CAÑÓN"; }
+
+  /* ===== Loop ===== */
+  let cur=0;
+  function frame(){
+    requestAnimationFrame(frame);
+    const ipp=clamp01(scrollY/(introTrack.offsetHeight||1));
+    const outro=clamp01(1-seg(ipp,0.78,0.95));
+
+    // Intro
+    bgImg.style.opacity=String(outro);
+    const titleOp=clamp01(1-seg(ipp,0.10,0.22));
+    portada.style.opacity=String(titleOp); portada.style.display=titleOp<=0.001?'none':'flex';
+    if(ipp<0.98){
+      surfWrap.style.display='block';
+      const shrink=seg(ipp,0.18,0.55), wv=innerWidth*(0.80-0.50*shrink);
+      surfWrap.style.width=wv+'px'; surfWrap.style.height=(wv/sAspect)+'px';
+      surfWrap.style.opacity=String(clamp01(seg(ipp,0.04,0.10))*outro);
+      if(surfVideo.paused) surfVideo.play().catch(()=>{});
+    } else { surfWrap.style.display='none'; if(!surfVideo.paused) surfVideo.pause(); }
+    const mapOp=clamp01(seg(ipp,0.40,0.58))*outro;
+    mapa.style.opacity=String(mapOp); mapa.style.display=mapOp<=0.001?'none':'block';
+
+    const inLanding = ipp>=0.99;
+    thermo.classList.toggle('on', inLanding);
+    zone.classList.toggle('on', inLanding);
+    light.classList.toggle('on', inLanding);
+    credits.style.opacity=inLanding?'1':'0';
+
+    // Profundidad según el scroll dentro del campo
+    const vhpx=innerHeight/100;
+    const topVHatCenter=(scrollY + innerHeight/2 - landing.offsetTop)/vhpx;
+    const target=Math.max(0, Math.min(MAXD, (topVHatCenter-50)/1000*MAXD));
+    cur+=(target-cur)*0.12;
+
+    // Polvo de fondo: presente en toda la web, se apaga hacia los 1150 m (luego, negro pleno)
+    dustLayer.style.opacity=String(0.35 * (1 - seg(cur,1000,1150)));
+
+    const dd=Math.max(0,Math.round(cur/10)*10);
+    ind.style.top=(clamp01(cur/MAXD)*100)+'%';
+    now.innerHTML=dd+' m<small>PROFUNDIDAD</small>';
+    const zName=zoneFor(cur); if(zn.textContent!==zName) zn.textContent=zName;
+
+    // Medidor de luz (PAR)
+    lind.style.top=(clamp01(cur/MAXD)*100)+'%';
+    const pct=Math.exp(-0.023*cur)*100;
+    const pctStr = pct>=10?Math.round(pct)+'%' : pct>=1?pct.toFixed(1)+'%' : pct>=0.01?pct.toFixed(2)+'%' : '~0%';
+    const lz = cur<200?'EUFÓTICA' : cur<1000?'DISFÓTICA' : 'AFÓTICA';
+    lnow.innerHTML = pctStr+'<small>LUZ · '+lz+'</small>';
+
+    // Especies: fade por cercanía al centro (varias visibles a la vez) + play/pause
+    for(const s of spEls){
+      const r=s.wrap.getBoundingClientRect(), c=r.top + r.height/2;
+      const op=clamp01(1-Math.abs(c-innerHeight/2)/(innerHeight*0.75));
+      s.video.style.opacity=op;
+      if(op>0.10 && !s.playing){ s.playing=true; s.video.play().catch(()=>{}); }
+      else if(op<0.03 && s.playing){ s.playing=false; s.video.pause(); }
+    }
+    // Frases
+    phraseMid.style.opacity   = (cur>950 && cur<1250) ? '0.92' : '0';
+    finalPhrase.style.opacity = (cur>3650) ? '0.95' : '0';
+  }
+  frame();
+
+  /* ===== Logo = volver al inicio ===== */
+  $('logo').addEventListener('click', ()=> scrollTo({ top:0, behavior:'smooth' }));
+
+  /* ===== Sonido: 4 pistas en loop con crossfade por profundidad (arranca ON) ===== */
+  let soundOn=true; const sBtn=$('sound');
+  const TRACKS=['01_Open_South_Atlantic','02_Slow_underwater_des','03_Deep_ocean_ambience','04_Extreme_deep-sea_amb'];
+  const auds=TRACKS.map(n=>{ const a=new Audio('sonidos/'+n+'.mp3'); a.loop=true; a.volume=0; a.preload='auto'; return a; });
+  const MAXV=0.7, FD=120;
+  function updateVolumes(){
+    if(!soundOn) return;
+    const d=cur;
+    auds[0].volume = (1 - seg(d,150,150+FD)) * MAXV;
+    auds[1].volume = seg(d,150,150+FD)  * (1 - seg(d,1500,1500+FD)) * MAXV;
+    auds[2].volume = seg(d,1500,1500+FD) * (1 - seg(d,3000,3000+FD)) * MAXV;
+    auds[3].volume = seg(d,3000,3000+FD) * MAXV;
+  }
+  sBtn.addEventListener('click',()=>{
+    soundOn=!soundOn; sBtn.textContent='SONIDO: '+(soundOn?'ON':'OFF');
+    auds.forEach(a=>{ if(soundOn){ a.play().catch(()=>{}); } else { a.pause(); a.volume=0; } });
+    updateVolumes();
+  });
+  setInterval(updateVolumes, 80);
+  auds.forEach(a=>a.play().catch(()=>{})); updateVolumes();
+  function unlockAudio(){
+    if(soundOn){ auds.forEach(a=>{ if(a.paused) a.play().catch(()=>{}); }); updateVolumes(); }
+    ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>removeEventListener(ev,unlockAudio));
+  }
+  ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
+})();
+</script>
+</body>
+</html>
